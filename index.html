@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calorie &amp; Macro Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #1a1a2e;
+      --surface:   #16213e;
+      --surface2:  #0f3460;
+      --accent:    #00d4aa;
+      --accent-dim:#00a882;
+      --text:      #e8e8f0;
+      --text-muted:#8888aa;
+      --danger:    #ff6b6b;
+      --warn:      #f0a500;
+      --green:     #2ecc71;
+      --yellow:    #f1c40f;
+      --red:       #e74c3c;
+      --radius:    12px;
+      --shadow:    0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 0 0 80px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid rgba(0,212,170,0.15);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.5);
+    }
+    header .logo {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+    header .logo span { color: var(--text); }
+    header .tagline {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 16px 0;
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .upload-card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+
+    #drop-zone {
+      border: 2px dashed rgba(0,212,170,0.35);
+      border-radius: var(--radius);
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      background: rgba(0,212,170,0.03);
+    }
+    #drop-zone:hover,
+    #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(0,212,170,0.07);
+    }
+    #drop-zone .icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+      display: block;
+      opacity: 0.7;
+    }
+    #drop-zone p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+    #drop-zone p strong { color: var(--accent); }
+    #drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    #preview-wrap {
+      display: none;
+      margin-top: 20px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+      max-height: 320px;
+    }
+    #preview-wrap img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+    #change-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0,0,0,0.65);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 0.78rem;
+      padding: 5px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #change-btn:hover { background: rgba(0,0,0,0.9); }
+
+    /* ── ANALYZE BUTTON ── */
+    #analyze-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 15px;
+      background: var(--accent);
+      color: #0a0a1a;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: background 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    #analyze-btn:hover:not(:disabled) {
+      background: var(--accent-dim);
+      transform: translateY(-1px);
+    }
+    #analyze-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(0,0,0,0.25);
+      border-top-color: #0a0a1a;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULT CARD ── */
+    #result-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      display: none;
+    }
+    #result-card h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    #result-card .meal-weight {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .macro-box {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .macro-box .val {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .macro-box .lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 4px;
+    }
+    .macro-box.calories .val { color: #ff9f43; }
+
+    /* Confidence badge */
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .badge.High   { background: rgba(46,204,113,0.2);  color: var(--green);  border: 1px solid var(--green);  }
+    .badge.Medium { background: rgba(241,196,15,0.2);  color: var(--yellow); border: 1px solid var(--yellow); }
+    .badge.Low    { background: rgba(231,76,60,0.2);   color: var(--red);    border: 1px solid var(--red);    }
+
+    /* Low confidence warning */
+    #low-conf-warning {
+      background: rgba(240,165,0,0.15);
+      border: 1px solid var(--warn);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      color: var(--warn);
+      margin-bottom: 20px;
+      display: none;
+    }
+    #low-conf-warning strong { display: block; margin-bottom: 4px; }
+
+    /* Components list */
+    .components-row {
+      margin-bottom: 20px;
+    }
+    .components-row h4 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      background: var(--surface2);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    /* Collapsible details */
+    .detail-sections { display: flex; flex-direction: column; gap: 8px; }
+    details {
+      background: var(--surface2);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    summary {
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--accent);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary .arrow {
+      margin-left: auto;
+      font-size: 0.7rem;
+      transition: transform 0.2s;
+    }
+    details[open] summary .arrow { transform: rotate(180deg); }
+    details p {
+      padding: 0 16px 14px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* Add to log button */
+    #add-log-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 13px;
+      background: var(--surface2);
+      color: var(--accent);
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: 1px solid rgba(0,212,170,0.3);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    #add-log-btn:hover {
+      background: rgba(0,212,170,0.1);
+      border-color: var(--accent);
+    }
+
+    /* ── LOG TABLE ── */
+    .log-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .log-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .log-actions { display: flex; gap: 8px; }
+    .btn-sm {
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s;
+    }
+    .btn-sm:hover { opacity: 0.8; }
+    .btn-clear  { background: rgba(231,76,60,0.2);  color: var(--red);    border: 1px solid var(--red);    }
+    .btn-export { background: rgba(0,212,170,0.15); color: var(--accent); border: 1px solid var(--accent); }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+      font-size: 0.875rem;
+    }
+    thead th {
+      background: var(--surface2);
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    thead th:first-child { border-radius: 8px 0 0 8px; }
+    thead th:last-child  { border-radius: 0 8px 8px 0; }
+    tbody tr {
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      transition: background 0.15s;
+    }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    tbody td {
+      padding: 12px 14px;
+      vertical-align: top;
+      color: var(--text);
+    }
+    tbody td:first-child { font-weight: 600; }
+    .components-cell {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      max-width: 200px;
+      line-height: 1.5;
+    }
+    .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Totals row */
+    tfoot tr {
+      background: rgba(0,212,170,0.08);
+      border-top: 2px solid rgba(0,212,170,0.3);
+    }
+    tfoot td {
+      padding: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    tfoot .num-cell { color: var(--accent); }
+
+    /* Row fade-in */
+    @keyframes fadeInRow {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .new-row { animation: fadeInRow 0.35s ease forwards; }
+
+    /* Empty state */
+    #empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      display: none;
+    }
+    #empty-state .big { font-size: 2.5rem; margin-bottom: 8px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      .macro-grid { grid-template-columns: repeat(2, 1fr); }
+      .log-header { flex-direction: column; align-items: flex-start; }
+      header .tagline { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Macro<span>Lens</span></div>
+  <div class="tagline">AI-powered food analysis</div>
+</header>
+
+<main>
+
+  <!-- UPLOAD CARD -->
+  <div class="upload-card">
+    <h2>Scan a Meal</h2>
+
+    <div id="drop-zone" role="button" aria-label="Upload food image">
+      <span class="icon">📷</span>
+      <p><strong>Drag &amp; drop</strong> a photo here, or <strong>click to browse</strong></p>
+      <p style="margin-top:6px;font-size:0.8rem;">Supports JPG, PNG, WEBP — or use your camera on mobile</p>
+      <input type="file" id="file-input" accept="image/*" capture="environment" />
+    </div>
+
+    <div id="preview-wrap">
+      <img id="preview-img" alt="Food preview" />
+      <button id="change-btn">Change photo</button>
+    </div>
+
+    <button id="analyze-btn" disabled>
+      <div class="spinner" id="spinner"></div>
+      <span id="btn-text">Select an image to analyze</span>
+    </button>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div id="result-card">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px;">
+      <h2 id="meal-name">—</h2>
+      <span id="conf-badge" class="badge">—</span>
+    </div>
+    <div class="meal-weight" id="meal-weight"></div>
+
+    <div id="low-conf-warning">
+      <strong>⚠ Low Confidence Warning</strong>
+      <span id="low-conf-text"></span>
+    </div>
+
+    <div class="macro-grid">
+      <div class="macro-box calories">
+        <div class="val" id="r-cal">—</div>
+        <div class="lbl">Calories</div>
+      </div>
+      <div class="macro-box">
+        <div class="val" id="r-pro">—</div>
+        <div class="lbl">Protein g</div>
+      </div>
+      <div class="macro-box">
+        <div class="val" id="r-carb">—</div>
+        <div class="lbl">Carbs g</div>
+      </div>
+      <div class="macro-box">
+        <div class="val" id="r-fat">—</div>
+        <div class="lbl">Fat g</div>
+      </div>
+    </div>
+
+    <div class="components-row">
+      <h4>Identified Components</h4>
+      <div class="chip-list" id="comp-list"></div>
+    </div>
+
+    <div class="detail-sections">
+      <details>
+        <summary>
+          🔍 Step A — Component Identification
+          <span class="arrow">▼</span>
+        </summary>
+        <p id="step-a-text"></p>
+      </details>
+      <details>
+        <summary>
+          ⚖️ Step B — Volume &amp; Mass Estimation
+          <span class="arrow">▼</span>
+        </summary>
+        <p id="step-b-text"></p>
+      </details>
+      <details>
+        <summary>
+          🫙 Step C — Hidden Ingredients
+          <span class="arrow">▼</span>
+        </summary>
+        <p id="step-c-text"></p>
+      </details>
+    </div>
+
+    <button id="add-log-btn">+ Add to Daily Log</button>
+  </div>
+
+  <!-- LOG CARD -->
+  <div class="log-card">
+    <div class="log-header">
+      <h2>Daily Log</h2>
+      <div class="log-actions">
+        <button class="btn-sm btn-clear" id="clear-btn">Clear Log</button>
+        <button class="btn-sm btn-export" id="export-btn">Export CSV</button>
+      </div>
+    </div>
+
+    <div id="empty-state" style="display:block;">
+      <div class="big">🍽️</div>
+      No meals logged yet. Scan something!
+    </div>
+
+    <div class="table-wrap" id="table-wrap" style="display:none;">
+      <table>
+        <thead>
+          <tr>
+            <th>Scanned Item</th>
+            <th>Identified Components</th>
+            <th>Est. Weight</th>
+            <th class="num-cell">Calories</th>
+            <th class="num-cell">Protein (g)</th>
+            <th class="num-cell">Carbs (g)</th>
+            <th class="num-cell">Fat (g)</th>
+            <th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="log-body"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" style="color:var(--text-muted);font-weight:600;">Daily Totals</td>
+            <td class="num-cell" id="t-cal">0</td>
+            <td class="num-cell" id="t-pro">0</td>
+            <td class="num-cell" id="t-carb">0</td>
+            <td class="num-cell" id="t-fat">0</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // ── STATE ──
+  let currentData = null;
+  let log = [];
+
+  // ── ELEMENTS ──
+  const dropZone    = document.getElementById('drop-zone');
+  const fileInput   = document.getElementById('file-input');
+  const previewWrap = document.getElementById('preview-wrap');
+  const previewImg  = document.getElementById('preview-img');
+  const changeBtn   = document.getElementById('change-btn');
+  const analyzeBtn  = document.getElementById('analyze-btn');
+  const btnText     = document.getElementById('btn-text');
+  const spinner     = document.getElementById('spinner');
+  const resultCard  = document.getElementById('result-card');
+  const addLogBtn   = document.getElementById('add-log-btn');
+  const logBody     = document.getElementById('log-body');
+  const emptyState  = document.getElementById('empty-state');
+  const tableWrap   = document.getElementById('table-wrap');
+  const clearBtn    = document.getElementById('clear-btn');
+  const exportBtn   = document.getElementById('export-btn');
+
+  // ── DRAG & DROP ──
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+  });
+
+  changeBtn.addEventListener('click', () => {
+    previewWrap.style.display = 'none';
+    dropZone.style.display = 'block';
+    fileInput.value = '';
+    currentData = null;
+    resultCard.style.display = 'none';
+    setAnalyzeState('idle');
+  });
+
+  function loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      previewImg.src = e.target.result;
+      previewWrap.style.display = 'block';
+      dropZone.style.display = 'none';
+      setAnalyzeState('ready');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function setAnalyzeState(state) {
+    if (state === 'idle') {
+      analyzeBtn.disabled = true;
+      btnText.textContent = 'Select an image to analyze';
+      spinner.style.display = 'none';
+    } else if (state === 'ready') {
+      analyzeBtn.disabled = false;
+      btnText.textContent = 'Analyze Meal';
+      spinner.style.display = 'none';
+    } else if (state === 'loading') {
+      analyzeBtn.disabled = true;
+      btnText.textContent = 'Analyzing meal...';
+      spinner.style.display = 'block';
+    }
+  }
+
+  // ── ANALYZE ──
+  analyzeBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    setAnalyzeState('loading');
+    resultCard.style.display = 'none';
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    try {
+      const res = await fetch('/api/analyze', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || 'Server error');
+
+      currentData = data;
+      renderResult(data);
+      resultCard.style.display = 'block';
+      resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      setAnalyzeState('ready');
+    }
+  });
+
+  // ── RENDER RESULT ──
+  function renderResult(d) {
+    document.getElementById('meal-name').textContent = d.meal_name || 'Unknown Meal';
+    document.getElementById('meal-weight').textContent = d.estimated_weight || '';
+    document.getElementById('r-cal').textContent  = d.calories  ?? '—';
+    document.getElementById('r-pro').textContent  = d.protein   ?? '—';
+    document.getElementById('r-carb').textContent = d.carbs     ?? '—';
+    document.getElementById('r-fat').textContent  = d.fat       ?? '—';
+
+    const badge = document.getElementById('conf-badge');
+    badge.textContent = d.confidence || 'Unknown';
+    badge.className = 'badge ' + (d.confidence || '');
+
+    // Components
+    const compList = document.getElementById('comp-list');
+    compList.innerHTML = '';
+    (d.components || []).forEach(c => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = c;
+      compList.appendChild(chip);
+    });
+
+    // Steps
+    document.getElementById('step-a-text').textContent = d.step_a || '—';
+    document.getElementById('step-b-text').textContent = d.step_b || '—';
+    document.getElementById('step-c-text').textContent = d.step_c || '—';
+
+    // Low confidence warning
+    const warn = document.getElementById('low-conf-warning');
+    if (d.low_confidence_warning) {
+      document.getElementById('low-conf-text').textContent = d.low_confidence_warning;
+      warn.style.display = 'block';
+    } else {
+      warn.style.display = 'none';
+    }
+  }
+
+  // ── ADD TO LOG ──
+  addLogBtn.addEventListener('click', () => {
+    if (!currentData) return;
+    log.push({ ...currentData });
+    renderLog();
+    addLogBtn.textContent = '✓ Added to Log';
+    addLogBtn.style.color = 'var(--green)';
+    setTimeout(() => {
+      addLogBtn.textContent = '+ Add to Daily Log';
+      addLogBtn.style.color = '';
+    }, 2000);
+  });
+
+  function renderLog() {
+    const empty = log.length === 0;
+    emptyState.style.display = empty ? 'block' : 'none';
+    tableWrap.style.display = empty ? 'none' : 'block';
+
+    logBody.innerHTML = '';
+    let totCal = 0, totPro = 0, totCarb = 0, totFat = 0;
+
+    log.forEach((d, idx) => {
+      totCal  += Number(d.calories  || 0);
+      totPro  += Number(d.protein   || 0);
+      totCarb += Number(d.carbs     || 0);
+      totFat  += Number(d.fat       || 0);
+
+      const tr = document.createElement('tr');
+      tr.className = 'new-row';
+
+      // Remove animation class after it plays (prevents re-animation on re-render)
+      tr.addEventListener('animationend', () => tr.classList.remove('new-row'), { once: true });
+
+      const confidenceClass = d.confidence || '';
+      const compText = (d.components || []).join(', ');
+
+      tr.innerHTML = `
+        <td>${escHtml(d.meal_name || '—')}</td>
+        <td class="components-cell">${escHtml(compText)}</td>
+        <td>${escHtml(d.estimated_weight || '—')}</td>
+        <td class="num-cell">${d.calories ?? '—'}</td>
+        <td class="num-cell">${d.protein  ?? '—'}</td>
+        <td class="num-cell">${d.carbs    ?? '—'}</td>
+        <td class="num-cell">${d.fat      ?? '—'}</td>
+        <td><span class="badge ${confidenceClass}">${escHtml(d.confidence || '—')}</span></td>
+      `;
+      logBody.appendChild(tr);
+    });
+
+    document.getElementById('t-cal').textContent  = totCal;
+    document.getElementById('t-pro').textContent  = totPro;
+    document.getElementById('t-carb').textContent = totCarb;
+    document.getElementById('t-fat').textContent  = totFat;
+  }
+
+  // ── CLEAR ──
+  clearBtn.addEventListener('click', () => {
+    if (log.length === 0) return;
+    if (!confirm('Clear the entire daily log?')) return;
+    log = [];
+    renderLog();
+  });
+
+  // ── EXPORT CSV ──
+  exportBtn.addEventListener('click', () => {
+    if (log.length === 0) { alert('No meals to export.'); return; }
+
+    const headers = ['Meal Name', 'Components', 'Est. Weight', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Confidence'];
+    const rows = log.map(d => [
+      csvEsc(d.meal_name),
+      csvEsc((d.components || []).join('; ')),
+      csvEsc(d.estimated_weight),
+      d.calories,
+      d.protein,
+      d.carbs,
+      d.fat,
+      csvEsc(d.confidence),
+    ]);
+
+    const totRow = [
+      'TOTALS', '', '',
+      log.reduce((s, d) => s + Number(d.calories || 0), 0),
+      log.reduce((s, d) => s + Number(d.protein  || 0), 0),
+      log.reduce((s, d) => s + Number(d.carbs    || 0), 0),
+      log.reduce((s, d) => s + Number(d.fat      || 0), 0),
+      '',
+    ];
+
+    const csv = [headers, ...rows, totRow].map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `meal-log-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ── UTILS ──
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function csvEsc(val) {
+    if (val == null) return '';
+    const s = String(val);
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+</script>
+
+</body>
+</html>
